@@ -115,7 +115,7 @@ function AppContent() {
   return (
     <View style={styles.container}>
       <NativeCameraView
-        style={StyleSheet.absoluteFillObject}
+        style={StyleSheet.absoluteFill}
         cameraType={cameraType}
         flashMode={flashMode}
         photoCaptureTrigger={photoCaptureTrigger}
@@ -231,7 +231,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   shutterFlash: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: '#fff',
     opacity: 0.8,
     zIndex: 99,
