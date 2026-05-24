@@ -66,18 +66,20 @@ function AppContent() {
   const handleCapture = () => {
     if (isCapturing) return;
     setIsCapturing(true);
-    // Trigger native capture
     setPhotoCaptureTrigger((prev) => prev + 1);
+    // Safety timeout: always clear the overlay after 3s even if native fails silently
+    setTimeout(() => setIsCapturing(false), 3000);
   };
 
   const handlePhotoCaptured = (event: any) => {
-    const { uri } = event.nativeEvent;
-    setCapturedPhotoUri(uri);
-    
-    // Simulate camera shutter flash duration
-    setTimeout(() => {
-      setIsCapturing(false);
-    }, 150);
+    const { uri, error } = event.nativeEvent;
+    if (error) {
+      console.warn('Photo capture error:', error);
+    } else if (uri) {
+      setCapturedPhotoUri(uri);
+    }
+    // Always clear the shutter overlay
+    setTimeout(() => setIsCapturing(false), 150);
   };
 
   const toggleCameraType = () => {

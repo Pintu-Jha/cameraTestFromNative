@@ -25,7 +25,7 @@ class NativeCameraView(context: Context) : FrameLayout(context) {
     private val previewView: PreviewView = PreviewView(context)
     private var cameraProvider: ProcessCameraProvider? = null
     private var imageCapture: ImageCapture? = null
-    
+
     // Properties
     private var cameraType: String = "back"
     private var flashMode: String = "off"
@@ -36,7 +36,26 @@ class NativeCameraView(context: Context) : FrameLayout(context) {
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT
         )
+        previewView.implementationMode = PreviewView.ImplementationMode.COMPATIBLE
         addView(previewView)
+    }
+
+    // ───────────────────────────────────────────────
+    // Layout fix: React Native sets the size via its
+    // own layout pass. We must force-apply that to our
+    // children so PreviewView never stays 0×0.
+    // ───────────────────────────────────────────────
+    override fun requestLayout() {
+        super.requestLayout()
+        post(::measureAndLayout)
+    }
+
+    private fun measureAndLayout() {
+        measure(
+            MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY)
+        )
+        layout(left, top, right, bottom)
     }
 
     override fun onAttachedToWindow() {
@@ -71,7 +90,11 @@ class NativeCameraView(context: Context) : FrameLayout(context) {
 
     private fun bindCameraUseCases() {
         val provider = cameraProvider ?: return
-        val activity = (context as? ThemedReactContext)?.currentActivity as? LifecycleOwner ?: return
+        val activity = (context as? ThemedReactContext)?.currentActivity as? LifecycleOwner
+        if (activity == null) {
+            Log.e("NativeCameraView", "No LifecycleOwner found – camera cannot bind")
+            return
+        }
 
         provider.unbindAll()
 
@@ -81,8 +104,8 @@ class NativeCameraView(context: Context) : FrameLayout(context) {
             CameraSelector.DEFAULT_BACK_CAMERA
         }
 
-        val preview = Preview.Builder().build().apply {
-            setSurfaceProvider(previewView.surfaceProvider)
+        val preview = Preview.Builder().build().also {
+            it.setSurfaceProvider(previewView.surfaceProvider)
         }
 
         imageCapture = ImageCapture.Builder()
@@ -90,12 +113,8 @@ class NativeCameraView(context: Context) : FrameLayout(context) {
             .build()
 
         try {
-            provider.bindToLifecycle(
-                activity,
-                cameraSelector,
-                preview,
-                imageCapture
-            )
+            provider.bindToLifecycle(activity, cameraSelector, preview, imageCapture)
+            Log.d("NativeCameraView", "Camera bound successfully – type=$cameraType")
         } catch (e: Exception) {
             Log.e("NativeCameraView", "Use case binding failed", e)
         }
@@ -104,7 +123,7 @@ class NativeCameraView(context: Context) : FrameLayout(context) {
     fun setCameraType(type: String) {
         if (this.cameraType != type) {
             this.cameraType = type
-            bindCameraUseCases()
+            if (cameraProvider != null) bindCameraUseCases()
         }
     }
 
@@ -122,7 +141,7 @@ class NativeCameraView(context: Context) : FrameLayout(context) {
     private fun takePhoto() {
         val capture = imageCapture ?: return
         val reactContext = context as? ThemedReactContext ?: return
-        
+
         val outputFile = File(context.cacheDir, "${UUID.randomUUID()}.jpg")
         val outputOptions = ImageCapture.OutputFileOptions.Builder(outputFile).build()
 
@@ -148,6 +167,13 @@ class NativeCameraView(context: Context) : FrameLayout(context) {
 
                 override fun onError(exception: ImageCaptureException) {
                     Log.e("NativeCameraView", "Photo capture failed: ${exception.message}", exception)
+                    // Emit a null-uri event so the JS side can reset isCapturing
+                    val event = Arguments.createMap().apply {
+                        putNull("uri")
+                        putString("error", exception.message)
+                    }
+                    reactContext.getJSModule(RCTEventEmitter::class.java)
+                        ?.receiveEvent(id, "onPhotoCaptured", event)
                 }
             }
         )

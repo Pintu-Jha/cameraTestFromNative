@@ -1,15 +1,12 @@
 package com.cameratest
 
-import com.facebook.react.common.MapBuilder
 import com.facebook.react.uimanager.SimpleViewManager
 import com.facebook.react.uimanager.ThemedReactContext
 import com.facebook.react.uimanager.annotations.ReactProp
 
 class NativeCameraViewManager : SimpleViewManager<NativeCameraView>() {
 
-    override fun getName(): String {
-        return "NativeCameraView"
-    }
+    override fun getName(): String = "NativeCameraView"
 
     override fun createViewInstance(reactContext: ThemedReactContext): NativeCameraView {
         return NativeCameraView(reactContext)
@@ -30,10 +27,9 @@ class NativeCameraViewManager : SimpleViewManager<NativeCameraView>() {
         view.setPhotoCaptureTrigger(trigger)
     }
 
-    override fun getExportedCustomDirectEventTypeConstants(): Map<String, Any>? {
-        return MapBuilder.of(
-            "onPhotoCaptured",
-            MapBuilder.of("registrationName", "onPhotoCaptured")
+    override fun getExportedCustomDirectEventTypeConstants(): Map<String, Any> {
+        return mapOf(
+            "onPhotoCaptured" to mapOf("registrationName" to "onPhotoCaptured")
         )
     }
 }
