@@ -37,7 +37,24 @@ class NativeCameraView(context: Context) : FrameLayout(context) {
             ViewGroup.LayoutParams.MATCH_PARENT
         )
         addView(previewView)
-        setupCamera()
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if (cameraProvider != null) {
+            bindCameraUseCases()
+        } else {
+            setupCamera()
+        }
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        try {
+            cameraProvider?.unbindAll()
+        } catch (e: Exception) {
+            Log.e("NativeCameraView", "Error unbinding camera on detach", e)
+        }
     }
 
     private fun setupCamera() {
